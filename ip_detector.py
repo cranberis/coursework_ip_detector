@@ -1,5 +1,6 @@
 from __future__ import annotations
 import requests
+import json
 
 
 class IpifyClient:
@@ -8,7 +9,6 @@ class IpifyClient:
 
     def __init__(self) -> None:
         self._user_ip: str | None = None
-        self.fetch_ip()
     
     @property
     def current_ip(self) -> str | None:
@@ -32,24 +32,32 @@ class IpinfoClient:
 
     def __init__(self) -> None:
         self._user: IpifyClient = IpifyClient()
-        self.info: str = ''
+        self._json_data: dict | None = None
     
     def get_ip_info(self) -> dict | None:
         self._user.fetch_ip()
         user_id = self._user.current_ip
-        try:
-            response = requests.get(f'{self.BASE_URL}/{user_id}/geo')
-            response.raise_for_status()
-            self.info = response.text
-            return response.json()
-        except requests.RequestException as e:
-            print(f"Ошибка: {e}")
+        if user_id:
+            try:
+                response = requests.get(f'{self.BASE_URL}/{user_id}/geo')
+                response.raise_for_status()
+                self._json_data = response.json()
+                return self._json_data
+            except requests.RequestException as e:
+                print(f"Ошибка: {e}")
+                return None
+        else:
+            print("Не удалось получить данные")
             return None
     
     def __str__(self) -> str:
-        return self.info
+        if self._json_data:
+            return json.dumps(self._json_data, ensure_ascii=False, indent=2)
+        else:
+            return "Для отображения данных необходимо вызвать self.get_ip_info"
 
 
 user_info = IpinfoClient()
+print(user_info)
 user_info.get_ip_info()
 print(user_info)
