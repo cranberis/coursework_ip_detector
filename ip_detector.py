@@ -11,7 +11,7 @@ TOKEN = os.getenv('YANDEX_DISK_POLIGON_TOKEN')
 
 
 class IpifyClient:
-
+    """Клиент для работы с API сервиса ipify.org для получения IP-адреса."""
     BASE_URL = 'https://api.ipify.org'
 
     def __init__(self) -> None:
@@ -19,9 +19,11 @@ class IpifyClient:
     
     @property
     def current_ip(self) -> str | None:
+        """Возвращает текущий IP-адрес пользователя."""
         return self._user_ip
 
     def fetch_ip(self) -> None:
+        """Получает текущий IP-адрес пользователя и сохраняет его во внутреннее состояние."""
         try:
             params = {
                 "format": "json"
@@ -36,7 +38,7 @@ class IpifyClient:
 
 
 class IpinfoClient:
-
+    """Клиент для получения географической информации по IP через ipinfo.io."""
     BASE_URL = 'https://ipinfo.io'
 
     def __init__(self) -> None:
@@ -45,6 +47,11 @@ class IpinfoClient:
         self.response_url: str | None = None
     
     def get_ip_info(self) -> dict | None:
+        """Получает геоданные по текущему IP.
+
+        Возвращает словарь с информацией или None при ошибке.
+
+        """
         self._user.fetch_ip()
         user_id = self._user.current_ip
         if user_id:
@@ -62,6 +69,7 @@ class IpinfoClient:
             return None
     
     def __str__(self) -> str:
+        """Возвращает JSON-представление геоданных для вывода в консоль."""
         if self._json_data:
             return json.dumps(self._json_data, ensure_ascii=False, indent=2)
         else:
@@ -69,7 +77,7 @@ class IpinfoClient:
 
 
 class YandexDiskClient:
-
+    """Клиент для загрузки данных на Яндекс.Диск через REST API."""
     BASE_URL = 'https://cloud-api.yandex.net/v1/disk'
     headers = {
         "Authorization": f"OAuth {TOKEN}"
@@ -82,6 +90,7 @@ class YandexDiskClient:
         self._response_code: int | None = None
     
     def dir_create(self, dir_path: str) -> None:
+        """Создаёт папку на Яндекс.Диске.  Если папка уже существует, не вызывает ошибку."""
         self.dir_path = dir_path
         try:
             params = {
@@ -101,6 +110,7 @@ class YandexDiskClient:
                 return None
     
     def save_data(self) -> None:
+        """Загружает JSON-данные на Яндекс.Диск в указанную папку."""
         if self.dir_path:
             try:
                 file_name = datetime.now().strftime('ipinfo_%Y-%m-%d_%H-%M-%S.json')
@@ -121,6 +131,7 @@ class YandexDiskClient:
                 
 
 def main() -> None:
+    """Основная функция программы.  Создаёт экземпляры классов и запускает процесс."""
     user_info = IpinfoClient()
     print(user_info)
     user_info.get_ip_info()
