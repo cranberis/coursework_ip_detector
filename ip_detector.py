@@ -1,6 +1,9 @@
 from __future__ import annotations
+from dotenv import load_dotenv
+import os
 import requests
 import json
+from datetime import datetime
 
 
 class IpifyClient:
@@ -16,7 +19,9 @@ class IpifyClient:
 
     def fetch_ip(self) -> None:
         try:
-            params = {"format": "json"}
+            params = {
+                "format": "json"
+            }
             response = requests.get(self.BASE_URL, params=params)
             response.raise_for_status()
             self._user_ip = response.json()["ip"]
@@ -33,6 +38,7 @@ class IpinfoClient:
     def __init__(self) -> None:
         self._user: IpifyClient = IpifyClient()
         self._json_data: dict | None = None
+        self.response_url: str | None = None
     
     def get_ip_info(self) -> dict | None:
         self._user.fetch_ip()
@@ -42,6 +48,7 @@ class IpinfoClient:
                 response = requests.get(f'{self.BASE_URL}/{user_id}/geo')
                 response.raise_for_status()
                 self._json_data = response.json()
+                self.response_url = response.url
                 return self._json_data
             except requests.RequestException as e:
                 print(f"Ошибка: {e}")
@@ -57,7 +64,65 @@ class IpinfoClient:
             return "Для отображения данных необходимо вызвать self.get_ip_info"
 
 
+class YandexDiskClient:
+
+    load_dotenv()
+    TOKEN = os.getenv('YANDEX_DISK_POLIGON_TOKEN')
+    BASE_URL = 'https://cloud-api.yandex.net/v1/disk'
+    headers = {
+        "Authorization": f"OAuth {TOKEN}"
+    }
+
+    def __init__(self, user_info: IpinfoClient) -> None:
+        self.dir_path: str | None = None
+        self.user_info: str = f"{user_info}"
+        self.download_url: str | None = user_info.response_url
+        self.response_code: int | None = None
+    
+    def dir_create(self, dir_path: str) -> None:
+        self.dir_path = dir_path
+        try:
+            params = {
+                "path": self.dir_path
+            }
+            response = requests.put(f'{self.BASE_URL}/resources', params=params, headers=self.headers)
+            self.response_code = response.status_code
+            response.raise_for_status()
+            print(f"Каталог для сохранения данных {self.dir_path} создан")
+            return None
+        except requests.RequestException as e:
+            if self.response_code == 409:
+                print(f"Каталог {self.dir_path} уже существует")
+                return None
+            else:
+                print(f"Ошибка: {e}")
+                return None
+    
+    def save_data(self) -> None:
+        if self.dir_path:
+            try:
+                file_name = datetime.now().strftime('ipinfo_%Y-%m-%d_%H-%M-%S.json')
+                params = {
+                    "path": f"{self.dir_path}/{file_name}",
+                    "url": self.download_url
+                }
+                response = requests.post(f'{self.BASE_URL}/resources/upload', params=params, headers=self.headers)
+                response.raise_for_status()
+                print(f"Полученные данные:\n{self.user_info}\nуспешно сохранены на диск в {params["path"]}")
+                return None
+            except requests.RequestException as e:
+                print(f"Ошибка: {e}")
+                return None
+        else:
+            print("Для сохранения данных необходимо указать путь до файла")
+            return None
+                
+
+
 user_info = IpinfoClient()
 print(user_info)
 user_info.get_ip_info()
 print(user_info)
+data_saver = YandexDiskClient(user_info=user_info)
+data_saver.dir_create('/pyapi_154')
+data_saver.save_data()
