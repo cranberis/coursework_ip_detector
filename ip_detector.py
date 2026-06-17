@@ -6,6 +6,10 @@ import json
 from datetime import datetime
 
 
+load_dotenv()
+TOKEN = os.getenv('YANDEX_DISK_POLIGON_TOKEN')
+
+
 class IpifyClient:
 
     BASE_URL = 'https://api.ipify.org'
@@ -66,8 +70,6 @@ class IpinfoClient:
 
 class YandexDiskClient:
 
-    load_dotenv()
-    TOKEN = os.getenv('YANDEX_DISK_POLIGON_TOKEN')
     BASE_URL = 'https://cloud-api.yandex.net/v1/disk'
     headers = {
         "Authorization": f"OAuth {TOKEN}"
@@ -77,7 +79,7 @@ class YandexDiskClient:
         self.dir_path: str | None = None
         self.user_info: str = f"{user_info}"
         self.download_url: str | None = user_info.response_url
-        self.response_code: int | None = None
+        self._response_code: int | None = None
     
     def dir_create(self, dir_path: str) -> None:
         self.dir_path = dir_path
@@ -86,12 +88,12 @@ class YandexDiskClient:
                 "path": self.dir_path
             }
             response = requests.put(f'{self.BASE_URL}/resources', params=params, headers=self.headers)
-            self.response_code = response.status_code
+            self._response_code = response.status_code
             response.raise_for_status()
             print(f"Каталог для сохранения данных {self.dir_path} создан")
             return None
         except requests.RequestException as e:
-            if self.response_code == 409:
+            if self._response_code == 409:
                 print(f"Каталог {self.dir_path} уже существует")
                 return None
             else:
@@ -108,7 +110,7 @@ class YandexDiskClient:
                 }
                 response = requests.post(f'{self.BASE_URL}/resources/upload', params=params, headers=self.headers)
                 response.raise_for_status()
-                print(f"Полученные данные:\n{self.user_info}\nуспешно сохранены на диск в {params["path"]}")
+                print(f"Полученные данные:\n{self.user_info}\nуспешно сохранены на диск в {params['path']}")
                 return None
             except requests.RequestException as e:
                 print(f"Ошибка: {e}")
@@ -118,11 +120,15 @@ class YandexDiskClient:
             return None
                 
 
+def main() -> None:
+    user_info = IpinfoClient()
+    print(user_info)
+    user_info.get_ip_info()
+    print(user_info)
+    data_saver = YandexDiskClient(user_info=user_info)
+    data_saver.dir_create('/pyapi_154')
+    data_saver.save_data()
 
-user_info = IpinfoClient()
-print(user_info)
-user_info.get_ip_info()
-print(user_info)
-data_saver = YandexDiskClient(user_info=user_info)
-data_saver.dir_create('/pyapi_154')
-data_saver.save_data()
+
+if __name__ == "__main__":
+    main()
